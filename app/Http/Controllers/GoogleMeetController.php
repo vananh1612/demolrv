@@ -20,7 +20,7 @@ class GoogleMeetController extends Controller
 
         $token = $client->fetchAccessTokenWithAuthCode($request->code);
 
-        $link = $service->createMeet($token);
+        $link = $service->createMeetAndAddToCalendar($token);
 
         return view('gg-meet-result', [
             'link' => $link

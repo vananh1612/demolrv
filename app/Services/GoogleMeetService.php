@@ -5,58 +5,60 @@ namespace App\Services;
 use Google\Client;
 use Google\Service\Calendar;
 use Google\Service\Calendar\Event;
+use Google\Service\Meet;
+use Google\Service\Meet\Space;
 
 class GoogleMeetService
 {
     public function getClient()
     {
         $client = new Client();
-
         $client->setClientId(env('GOOGLE_CLIENT_ID'));
         $client->setClientSecret(env('GOOGLE_CLIENT_SECRET'));
         $client->setRedirectUri(env('GOOGLE_REDIRECT_URI'));
 
+       
         $client->addScope(Calendar::CALENDAR);
+        $client->addScope(Meet::MEETINGS_SPACE_CREATED);
 
         return $client;
     }
 
-   public function createMeet($token)
-{
-    $client = $this->getClient();
-    $client->setAccessToken($token);
+    public function createMeetAndAddToCalendar($token)
+    {
+        $client = $this->getClient();
+        $client->setAccessToken($token);
 
-    $service = new Calendar($client);
-
-    $event = new Event([
-        'summary' => 'Demo Google Meet LMS',
-        'start' => [
-            'dateTime' => now()->toIso8601String(),
-            'timeZone' => 'Asia/Ho_Chi_Minh',
-        ],
-        'end' => [
-            'dateTime' => now()->addMinutes(30)->toIso8601String(),
-            'timeZone' => 'Asia/Ho_Chi_Minh',
-        ],
-        'conferenceData' => [
-            'createRequest' => [
-                'requestId' => uniqid(),
-                'conferenceSolutionKey' => [
-                    'type' => 'hangoutsMeet'
-                ],
-                'config' => [        
-                    'accessType' => 'OPEN'
-                ]
+       
+        $meetService = new Meet($client);
+        $space = new Space([
+            'config' => [
+                'accessType' => 'OPEN',
+                'entryPointAccess' => 'ALL'
             ]
-        ]
-    ]);
+        ]);
+        
+        $meetSpace = $meetService->spaces->create($space);
+        $meetLink = $meetSpace->meetingUri; 
 
-    $event = $service->events->insert(
-        'primary',
-        $event,
-        ['conferenceDataVersion' => 1]
-    );
+       
+        $calendarService = new Calendar($client);
+        $event = new Event([
+            'summary' => 'Lớp học trực tuyến LMS',
+            'description' => "Link tham gia trực tiếp (Không cần duyệt): $meetLink",
+            'start' => [
+                'dateTime' => now()->toIso8601String(),
+                'timeZone' => 'Asia/Ho_Chi_Minh',
+            ],
+            'end' => [
+                'dateTime' => now()->addMinutes(60)->toIso8601String(),
+                'timeZone' => 'Asia/Ho_Chi_Minh',
+            ],
+            'location' => $meetLink, 
+        ]);
 
-    return $event->getHangoutLink();
-}
+        $calendarService->events->insert('primary', $event);
+
+        return $meetLink;
+    }
 }
